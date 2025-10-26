@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Sentinel - Data Leakage Detector</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .header h1 {
+            color: #4a5568;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            color: #718096;
+            font-size: 1.1rem;
+            line-height: 1.6;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.15);
+        }
+
+        .card h2 {
+            color: #4a5568;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .icon {
+            width: 24px;
+            height: 24px;
+            display: inline-block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #4a5568;
+        }
+
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.8);
+        }
+
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(45deg, #48bb78, #38a169);
+        }
+
+        .btn-danger {
+            background: linear-gradient(45deg, #f56565, #e53e3e);
+        }
+
+        .status-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 20px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 15px;
+            border: 2px solid rgba(102, 126, 234, 0.2);
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #667eea;
+            display: block;
+        }
+
+        .stat-label {
+            color: #718096;
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+
+        .log-area {
+            background: #1a202c;
+            color: #e2e8f0;
+            border-radius: 10px;
+            padding: 20px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.9rem;
+            max-height: 300px;
+            overflow-y: auto;
+            line-height: 1.6;
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 2px 0;
+        }
+
+        .log-success { color: #68d391; }
+        .log-warning { color: #f6e05e; }
+        .log-error { color: #fc8181; }
+        .log-info { color: #63b3ed; }
+
+        .file-drop-area {
+            border: 3px dashed #cbd5e0;
+            border-radius: 15px;
+            padding: 40px 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        .file-drop-area:hover {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        .file-drop-area.dragover {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.2);
+        }
+
+        @media (max-width: 768px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛡️ Data Sentinel</h1>
+            <p>Advanced Data Leakage Detection & Watermarking System</p>
+            <p>Protect your sensitive documents with invisible watermarks and real-time monitoring</p>
+        </div>
+
+    <!-- Step-by-Step Modal -->
+    <div id="stepModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: white; border-radius: 20px; padding: 40px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; position: relative;">
+            <button onclick="closeModal()" style="position: absolute; top: 15px; right: 20px; background: none; border: none; font-size: 24px; cursor: pointer; color: #999;">×</button>
+            <div style="text-align: center; margin-bottom: 30px;">
+                <h2 id="stepTitle" style="color: #4a5568; margin-bottom: 10px;">Step 1: Select file to protect</h2>
+                <div id="stepCounter" style="color: #718096; font-size: 0.9rem;">1 of 5</div>
+            </div>
+            <div id="stepContent" style="margin-bottom: 30px;">
+                <!-- Content will be dynamically inserted -->
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <button id="prevBtn" onclick="prevStep()" class="btn" style="background: #718096;">← Previous</button>
+                <div style="flex: 1; height: 4px; background: #e2e8f0; margin: 0 20px; border-radius: 2px; overflow: hidden;">
+                    <div id="progressBar" style="height: 100%; background: linear-gradient(45deg, #667eea, #764ba2); width: 20%; transition: width 0.3s ease;"></div>
+                </div>
+                <button id="nextBtn" onclick="nextStep()" class="btn">Next Step →</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analysis Modal -->
+    <div id="analysisModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: white; border-radius: 20px; padding: 40px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; position: relative;">
+            <div id="analysisContent">
+                <div style="text-align: center; padding: 20px;">
+                    <div style="font-size: 3rem; margin-bottom: 15px; animation: spin 2s linear infinite;">🔍</div>
+                    <h3 id="analysisTitle" style="color: #4a5568; margin-bottom: 15px;">Initializing Analysis...</h3>
+                    <p id="analysisDesc" style="color: #718096; margin-bottom: 25px;">Preparing document scanner...</p>
+                    <div style="width: 100%; height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-bottom: 20px;">
+                        <div id="analysisProgress" style="height: 100%; background: linear-gradient(45deg, #48bb78, #38a169); width: 0%; transition: width 0.5s ease;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        
+        .step-demo {
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .step-demo h4 {
+            color: #4a5568;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+        
+        .step-demo p {
+            margin-bottom: 10px;
+            line-height: 1.6;
+        }
+        
+        .demo-file-area {
+            margin-top: 15px;
+            padding: 10px;
+            background: white;
+            border-radius: 10px;
+        }
+    </style>
+
+        <div class="main-grid">
+            <div class="card">
+                <h2>
+                    <span class="icon">📄</span>
+                    Document Protection
+                </h2>
+                
+                <div class="file-drop-area" onclick="document.getElementById('fileInput').click()">
+                    <div style="font-size: 3rem; margin-bottom: 10px;">📁</div>
+                    <div style="font-size: 1.2rem; color: #4a5568; margin-bottom: 10px;">Drop files here or click to browse</div>
+                    <div style="color: #718096;">Supports PDF, DOCX, TXT, and more</div>
+                    <input type="file" id="fileInput" style="display: none;" multiple>
+                </div>
+
+                <div class="form-group" style="margin-top: 20px;">
+                    <label>Watermark Type</label>
+                    <select>
+                        <option>Invisible Text Watermark</option>
+                        <option>Metadata Embedding</option>
+                        <option>Steganographic Watermark</option>
+                        <option>Digital Signature</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>User/Department ID</label>
+                    <input type="text" placeholder="Enter user or department identifier">
+                </div>
+
+                <div class="form-group">
+                    <label>Access Level</label>
+                    <select>
+                        <option>Confidential</option>
+                        <option>Restricted</option>
+                        <option>Internal</option>
+                        <option>Public</option>
+                    </select>
+                </div>
+
+                <button class="btn" onclick="showStepByStep()">
+                    🔒 Apply Watermark & Protect
+                </button>
+                
+                <button class="btn btn-secondary" onclick="showTutorial()" style="margin-top: 10px; width: 100%;">
+                    📖 Step-by-Step Guide
+                </button>
+            </div>
+
+            <div class="card">
+                <h2>
+                    <span class="icon">🔍</span>
+                    Leak Detection
+                </h2>
+                
+                <div class="form-group">
+                    <label>Suspected Leaked Document</label>
+                    <div class="file-drop-area" onclick="document.getElementById('leakFileInput').click()">
+                        <div style="font-size: 2rem; margin-bottom: 10px;">🚨</div>
+                        <div>Upload suspected leaked document</div>
+                        <input type="file" id="leakFileInput" style="display: none;">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Analysis Type</label>
+                    <select>
+                        <option>Full Watermark Analysis</option>
+                        <option>Metadata Extraction</option>
+                        <option>Content Comparison</option>
+                        <option>Hash Verification</option>
+                    </select>
+                </div>
+
+                <button class="btn btn-secondary" onclick="analyzeDocument()">
+                    🔎 Analyze Document
+                </button>
+
+                <button class="btn btn-danger" onclick="reportLeak()" style="margin-top: 10px;">
+                    📢 Report Data Leak
+                </button>
+            </div>
+        </div>
+
+        <div class="status-panel">
+            <h2>
+                <span class="icon">📊</span>
+                System Dashboard
+            </h2>
+            
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span class="stat-number" id="protectedDocs">127</span>
+                    <div class="stat-label">Protected Documents</div>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number" id="activeUsers">23</span>
+                    <div class="stat-label">Active Users</div>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number" id="leaksDetected">3</span>
+                    <div class="stat-label">Leaks Detected</div>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number" id="systemUptime">99.8%</span>
+                    <div class="stat-label">System Uptime</div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 30px; margin-bottom: 15px; color: #4a5568;">System Activity Log</h3>
+            <div class="log-area">
+                <div class="log-entry log-success">[2025-08-21 14:23:15] Document 'quarterly_report.pdf' successfully watermarked for user 'john.doe@company.com'</div>
+                <div class="log-entry log-info">[2025-08-21 14:22:43] New user access request from IP 192.168.1.105</div>
+                <div class="log-entry log-warning">[2025-08-21 14:21:12] Unusual access pattern detected for document 'confidential_memo.docx'</div>
+                <div class="log-entry log-success">[2025-08-21 14:20:55] Watermark successfully extracted from suspected leak - User ID: 'marketing_team'</div>
+                <div class="log-entry log-error">[2025-08-21 14:19:33] ALERT: Data leak confirmed! Document 'budget_2025.xlsx' traced to user 'temp.contractor@company.com'</div>
+                <div class="log-entry log-info">[2025-08-21 14:18:21] Scheduled backup of watermark database completed</div>
+                <div class="log-entry log-success">[2025-08-21 14:17:45] Document access logged: 'project_alpha.pdf' accessed by 'alice.smith@company.com'</div>
+                <div class="log-entry log-info">[2025-08-21 14:16:12] System health check passed - All services operational</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Simulate real-time updates
+        function updateStats() {
+            const protectedDocs = document.getElementById('protectedDocs');
+            const currentValue = parseInt(protectedDocs.textContent);
+            protectedDocs.textContent = currentValue + Math.floor(Math.random() * 3);
+        }
+
+        let currentStep = 0;
+        const steps = [
+            'Select file to protect',
+            'Choose watermark type',
+            'Enter user ID',
+            'Set access level',
+            'Process document'
+        ];
+
+        function showStepByStep() {
+            const modal = document.getElementById('stepModal');
+            modal.style.display = 'flex';
+            updateStepDisplay();
+        }
+
+        function nextStep() {
+            if (currentStep < steps.length - 1) {
+                currentStep++;
+                updateStepDisplay();
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                updateStepDisplay();
+            }
+        }
+
+        function showTutorial() {
+            alert(`📖 COMPLETE TUTORIAL - Data Sentinel Usage\n\n═══════════════════════════════════════════\n\n🔒 PROTECTING A DOCUMENT:\n\n1️⃣ STEP 1: Upload File\n   • Click "Drop files here" area\n   • Select file: confidential_report.pdf\n   • Supported: PDF, DOCX, TXT, XLSX\n\n2️⃣ STEP 2: Choose Watermark Type\n   • Select: "Invisible Text Watermark"\n   • This embeds hidden tracking info\n\n3️⃣ STEP 3: Enter User/Department ID\n   • Input: john.doe@company.com\n   • Or: HR_DEPT_2025\n   • This identifies who accessed the file\n\n4️⃣ STEP 4: Set Access Level\n   • Choose: "Confidential"\n   • Options: Confidential/Restricted/Internal/Public\n\n5️⃣ STEP 5: Process Document\n   • Click "Apply Watermark & Protect"\n   • System adds invisible watermark\n   • Download protected file\n\n═══════════════════════════════════════════\n\n🔍 DETECTING LEAKS:\n\n1️⃣ Upload suspected leaked document\n2️⃣ Click "Analyze Document"\n3️⃣ System extracts watermark\n4️⃣ Shows original user who leaked it\n5️⃣ Generate forensic report\n6️⃣ Report to security team\n\n═══════════════════════════════════════════\n\n✅ Try the interactive demo by clicking "Apply Watermark & Protect" button!`);
+        }
+
+        // Update progress bar
+        function updateStepDisplay() {
+            document.getElementById('stepTitle').textContent = `Step ${currentStep + 1}: ${steps[currentStep]}`;
+            document.getElementById('stepCounter').textContent = `${currentStep + 1} of ${steps.length}`;
+            document.getElementById('progressBar').style.width = `${((currentStep + 1) / steps.length) * 100}%`;
+            
+            const stepContent = document.getElementById('stepContent');
+            stepContent.innerHTML = getStepContent(currentStep);
+            
+            document.getElementById('prevBtn').style.display = currentStep === 0 ? 'none' : 'inline-block';
+            document.getElementById('nextBtn').textContent = currentStep === steps.length - 1 ? 'Complete Process' : 'Next Step →';
+            
+            if (currentStep === steps.length - 1) {
+                document.getElementById('nextBtn').onclick = function() {
+                    downloadProtectedFile();
+                };
+            } else {
+                document.getElementById('nextBtn').onclick = nextStep;
+            }
+        }
+
+        function getStepContent(step) {
+            switch(step) {
+                case 0:
+                    return `
+                        <div class="step-demo">
+                            <h4>📁 File Selection</h4>
+                            <p><strong>Action:</strong> Click the file drop area or drag a file</p>
+                            <p><strong>Example Input:</strong> confidential_report.pdf</p>
+                            <p><strong>Supported formats:</strong> PDF, DOCX, TXT, XLSX, PPTX</p>
+                            <div class="demo-file-area">
+                                <div style="padding: 20px; border: 2px dashed #667eea; border-radius: 10px; text-align: center;">
+                                    <div>📄 confidential_report.pdf</div>
+                                    <div style="color: #68d391; margin-top: 5px;">✅ File selected successfully</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                case 1:
+                    return `
+                        <div class="step-demo">
+                            <h4>🔐 Watermark Type Selection</h4>
+                            <p><strong>Choose from dropdown:</strong></p>
+                            <select style="width: 100%; padding: 10px; margin: 10px 0; border-radius: 5px; border: 2px solid #e2e8f0;">
+                                <option selected>Invisible Text Watermark</option>
+                                <option>Metadata Embedding</option>
+                                <option>Steganographic Watermark</option>
+                                <option>Digital Signature</option>
+                            </select>
+                            <p><strong>Recommended:</strong> "Invisible Text Watermark" for documents</p>
+                            <p><strong>Result:</strong> Watermark will be embedded invisibly in document content</p>
+                        </div>
+                    `;
+                case 2:
+                    return `
+                        <div class="step-demo">
+                            <h4>👤 User/Department ID</h4>
+                            <p><strong>Example Input:</strong></p>
+                            <input type="text" value="john.doe@company.com" style="width: 100%; padding: 10px; margin: 10px 0; border-radius: 5px; border: 2px solid #e2e8f0;" readonly>
+                            <p><strong>Or Department:</strong></p>
+                            <input type="text" value="HR_DEPT_2025" style="width: 100%; padding: 10px; margin: 10px 0; border-radius: 5px; border: 2px solid #e2e8f0;" readonly>
+                            <p><strong>Purpose:</strong> This ID will be embedded in the watermark to track document access</p>
+                        </div>
+                    `;
+                case 3:
+                    return `
+                        <div class="step-demo">
+                            <h4>🔒 Access Level Classification</h4>
+                            <select style="width: 100%; padding: 10px; margin: 10px 0; border-radius: 5px; border: 2px solid #e2e8f0;">
+                                <option selected>Confidential</option>
+                                <option>Restricted</option>
+                                <option>Internal</option>
+                                <option>Public</option>
+                            </select>
+                            <div style="background: #f7fafc; padding: 15px; border-radius: 10px; margin: 10px 0;">
+                                <p><strong>Confidential:</strong> Highest security, limited access</p>
+                                <p><strong>Restricted:</strong> Departmental access only</p>
+                                <p><strong>Internal:</strong> Company-wide access</p>
+                                <p><strong>Public:</strong> No restrictions</p>
+                            </div>
+                        </div>
+                    `;
+                case 4:
+                    return `
+                        <div class="step-demo">
+                            <h4>⚡ Processing Complete</h4>
+                            <div style="background: #f0fff4; border: 2px solid #68d391; border-radius: 10px; padding: 20px; text-align: center;">
+                                <div style="font-size: 3rem; margin-bottom: 10px;">✅</div>
+                                <h3 style="color: #38a169; margin-bottom: 15px;">Document Successfully Protected!</h3>
+                                <div style="text-align: left; margin: 20px 0;">
+                                    <p>✅ Watermark applied: Invisible Text</p>
+                                    <p>✅ User ID embedded: john.doe@company.com</p>
+                                    <p>✅ Access level: Confidential</p>
+                                    <p>✅ Timestamp: 2025-08-21 14:30:45</p>
+                                    <p>✅ Document hash: a7f4b2c9e8d1...</p>
+                                </div>
+                                <button class="btn" onclick="downloadProtectedFile()" style="margin-top: 15px;">
+                                    📥 Download Protected Document
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                default:
+                    return '';
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('stepModal').style.display = 'none';
+            currentStep = 0;
+        }
+
+        function processDocument() {
+            showStepByStep();
+        }
+
+        function downloadProtectedFile() {
+            alert('Protected document downloaded!\n\nFile: confidential_report_protected.pdf\nSize: 2.4 MB\nProtection: Active\n\nThe document now contains an invisible watermark that will help trace any unauthorized sharing.');
+            closeModal();
+            addLogEntry('success', `Document 'confidential_report.pdf' successfully protected for user 'john.doe@company.com'`);
+        }
+
+        function analyzeDocument() {
+            showAnalysisSteps();
+        }
+
+        function showAnalysisSteps() {
+            const steps = [
+                { title: '🔍 Scanning Document', desc: 'Reading file structure and content...', time: 1000 },
+                { title: '🔎 Extracting Watermark', desc: 'Locating embedded watermark data...', time: 1500 },
+                { title: '📊 Analyzing Metadata', desc: 'Checking document properties and timestamps...', time: 1200 },
+                { title: '🔍 Database Lookup', desc: 'Matching watermark with user records...', time: 800 },
+                { title: '✅ Analysis Complete', desc: 'Generating detailed report...', time: 500 }
+            ];
+            
+            let stepIndex = 0;
+            const modal = document.getElementById('analysisModal');
+            modal.style.display = 'flex';
+            
+            function runNextStep() {
+                if (stepIndex < steps.length) {
+                    const step = steps[stepIndex];
+                    document.getElementById('analysisTitle').textContent = step.title;
+                    document.getElementById('analysisDesc').textContent = step.desc;
+                    document.getElementById('analysisProgress').style.width = `${((stepIndex + 1) / steps.length) * 100}%`;
+                    
+                    stepIndex++;
+                    
+                    if (stepIndex < steps.length) {
+                        setTimeout(runNextStep, step.time);
+                    } else {
+                        setTimeout(showAnalysisResults, 1000);
+                    }
+                }
+            }
+            
+            runNextStep();
+        }
+
+        function showAnalysisResults() {
+            document.getElementById('analysisContent').innerHTML = `
+                <div style="text-align: center; padding: 20px;">
+                    <div style="font-size: 3rem; margin-bottom: 15px;">🎯</div>
+                    <h3 style="color: #38a169; margin-bottom: 20px;">Watermark Successfully Detected!</h3>
+                    <div style="text-align: left; background: #f7fafc; padding: 20px; border-radius: 10px; margin: 20px 0;">
+                        <h4 style="color: #4a5568; margin-bottom: 15px;">📋 Analysis Results:</h4>
+                        <p><strong>Original User:</strong> john.doe@company.com</p>
+                        <p><strong>Department:</strong> Human Resources</p>
+                        <p><strong>Access Date:</strong> 2025-08-20 15:30:22</p>
+                        <p><strong>Document Type:</strong> Confidential Report</p>
+                        <p><strong>Watermark Type:</strong> Invisible Text</p>
+                        <p><strong>Access Level:</strong> Confidential</p>
+                        <p><strong>Document Hash:</strong> a7f4b2c9e8d1f6h3k9...</p>
+                        <p><strong>Integrity Status:</strong> <span style="color: #38a169;">✅ Intact</span></p>
+                    </div>
+                    <div style="display: flex; gap: 10px; justify-content: center; margin-top: 20px;">
+                        <button class="btn btn-secondary" onclick="generateReport()">📄 Generate Report</button>
+                        <button class="btn btn-danger" onclick="reportLeak()">🚨 Report as Leak</button>
+                        <button class="btn" onclick="closeAnalysisModal()">✅ Close</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function generateReport() {
+            alert('📄 Forensic Report Generated!\n\nReport ID: FR-2025-0821-007\nFile: watermark_analysis_report.pdf\n\nThe report contains:\n• Watermark extraction details\n• User identification proof\n• Timeline of document access\n• Technical analysis data\n\nReport has been saved and can be used as evidence.');
+            addLogEntry('info', 'Forensic report generated for document analysis - Report ID: FR-2025-0821-007');
+        }
+
+        function closeAnalysisModal() {
+            document.getElementById('analysisModal').style.display = 'none';
+        }
+
+        function reportLeak() {
+            closeAnalysisModal();
+            alert('🚨 DATA LEAK ALERT INITIATED!\n\n📧 Security team notified\n📧 Document owner alerted\n📧 HR department informed\n📧 Legal team contacted\n\nIncident ID: DL-2025-0821-004\nSeverity: HIGH\nStatus: Under Investigation\n\nImmediate actions:\n• User account suspended\n• Access logs reviewed\n• IT security protocols activated');
+            addLogEntry('error', 'CRITICAL: Data leak confirmed! User: john.doe@company.com - Incident: DL-2025-0821-004');
+        }
+
+        function addLogEntry(type, message) {
+            const logArea = document.querySelector('.log-area');
+            const timestamp = new Date().toISOString().slice(0, 19).replace('T', ' ');
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry log-${type}`;
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            logArea.insertBefore(logEntry, logArea.firstChild);
+        }
+
+        // File drop functionality
+        const dropAreas = document.querySelectorAll('.file-drop-area');
+        dropAreas.forEach(area => {
+            area.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                area.classList.add('dragover');
+            });
+
+            area.addEventListener('dragleave', () => {
+                area.classList.remove('dragover');
+            });
+
+            area.addEventListener('drop', (e) => {
+                e.preventDefault();
+                area.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                console.log('Files dropped:', files);
+            });
+        });
+
+        // Simulate periodic updates
+        setInterval(updateStats, 30000);
+    </script>
+</body>
+</html>
